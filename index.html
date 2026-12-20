@@ -1,0 +1,337 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>3D Mathematical Heart ❤️</title>
+
+<style>
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    background: radial-gradient(circle at center,
+        #291025, #100713 65%, #050307);
+    overflow: hidden;
+    height: 100vh;
+    height: 100dvh;
+    font-family: Arial, sans-serif;
+    color: white;
+    touch-action: none;
+}
+
+canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+}
+
+.content {
+    position: absolute;
+    top: 8%;
+    width: 100%;
+    text-align: center;
+    pointer-events: none;
+    z-index: 2;
+}
+
+h1 {
+    font-size: clamp(25px, 5vw, 48px);
+    color: #ff9bc8;
+    text-shadow: 0 0 20px #ff287d;
+    letter-spacing: 3px;
+}
+
+p {
+    margin-top: 12px;
+    color: #e8b4d0;
+    font-size: 13px;
+    letter-spacing: 2px;
+}
+
+.hint {
+    position: absolute;
+    bottom: 7%;
+    width: 100%;
+    text-align: center;
+    color: #d99ab9;
+    font-size: 12px;
+    letter-spacing: 1px;
+    pointer-events: none;
+}
+</style>
+</head>
+
+<body>
+
+<div class="content">
+    <h1>Made with Mathematics</h1>
+    <p>A HEART IN THREE DIMENSIONS ♥</p>
+</div>
+
+<canvas id="canvas"></canvas>
+
+<div class="hint">
+    DRAG TO ROTATE • TAP TO CELEBRATE ✨
+</div>
+
+<script>
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+
+let W, H, cx, cy;
+let angle = 0;
+let tilt = 0.15;
+let dragging = false;
+let lastX = 0;
+let lastY = 0;
+let celebration = 0;
+
+function resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth;
+    H = window.innerHeight;
+
+    canvas.width = W * dpr;
+    canvas.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    cx = W / 2;
+    cy = H / 2 + (H < 600 ? 10 : 15);
+}
+window.addEventListener("resize", resize);
+resize();
+
+// Mathematical 3D heart
+const vertices = [];
+const faces = [];
+
+const U = 65;
+const V = 90;
+
+for (let i = 0; i <= U; i++) {
+    const u = Math.PI * i / U;
+
+    for (let j = 0; j <= V; j++) {
+        const v = 2 * Math.PI * j / V;
+
+        const radius = Math.pow(Math.sin(u), 3);
+
+        const x = 16 * radius * Math.cos(v);
+        const y =
+            13 * Math.cos(u)
+            - 5 * Math.cos(2*u)
+            - 2 * Math.cos(3*u)
+            - Math.cos(4*u);
+
+        const z = 16 * radius * Math.sin(v);
+
+        vertices.push({x, y, z});
+    }
+}
+
+for (let i = 0; i < U; i++) {
+    for (let j = 0; j < V; j++) {
+        const a = i * (V + 1) + j;
+        const b = a + V + 1;
+
+        faces.push([a, b, a + 1]);
+        faces.push([a + 1, b, b + 1]);
+    }
+}
+
+// 3D rotation and projection
+function project(p) {
+    const cosY = Math.cos(angle);
+    const sinY = Math.sin(angle);
+
+    const x1 = p.x * cosY - p.z * sinY;
+    const z1 = p.x * sinY + p.z * cosY;
+
+    const cosX = Math.cos(tilt);
+    const sinX = Math.sin(tilt);
+
+    const y2 = p.y * cosX - z1 * sinX;
+    const z2 = p.y * sinX + z1 * cosX;
+
+    const scale = Math.min(W, H) / 48;
+    const perspective = 300 / (300 + z2 * scale * 0.7);
+
+    return {
+        x: cx + x1 * scale * perspective,
+        y: cy - y2 * scale * perspective,
+        z: z2,
+        scale: perspective
+    };
+}
+
+// Confetti particles
+const particles = [];
+
+function burst(x = cx, y = cy) {
+    for (let i = 0; i < 100; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const speed = 2 + Math.random() * 7;
+
+        particles.push({
+            x, y,
+            vx: Math.cos(a) * speed,
+            vy: Math.sin(a) * speed - 2,
+            life: 1,
+            size: 2 + Math.random() * 5,
+            color: [
+                "#ff4f91",
+                "#ff9fc8",
+                "#ffffff",
+                "#ffcfdf",
+                "#ff247b",
+                "#dca4ff"
+            ][Math.floor(Math.random() * 6)],
+            rotation: Math.random() * 6
+        });
+    }
+}
+
+function drawConfetti() {
+    for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.12;
+        p.vx *= 0.99;
+        p.life -= 0.009;
+        p.rotation += 0.1;
+
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, p.life);
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rotation);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(-p.size/2, -p.size/2,
+                     p.size, p.size * 1.7);
+        ctx.restore();
+
+        if (p.life <= 0) particles.splice(i, 1);
+    }
+}
+
+// Render the 3D heart
+function drawHeart() {
+    const projected = vertices.map(project);
+
+    const triangles = faces.map(face => {
+        const a = projected[face[0]];
+        const b = projected[face[1]];
+        const c = projected[face[2]];
+
+        return {
+            a, b, c,
+            depth: (a.z + b.z + c.z) / 3
+        };
+    });
+
+    triangles.sort((a, b) => a.depth - b.depth);
+
+    for (const t of triangles) {
+        const {a, b, c} = t;
+
+        const ux = b.x - a.x;
+        const uy = b.y - a.y;
+        const vx = c.x - a.x;
+        const vy = c.y - a.y;
+
+        const cross = ux * vy - uy * vx;
+
+        if (cross >= 0) continue;
+
+        const depth = (t.depth + 25) / 50;
+        const light = Math.max(0, Math.min(1, depth));
+
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.lineTo(c.x, c.y);
+        ctx.closePath();
+
+        const gradient = ctx.createLinearGradient(
+            a.x, a.y, c.x, c.y
+        );
+
+        gradient.addColorStop(
+            0, `rgb(255, ${35 + light*90}, ${90 + light*100})`
+        );
+
+        gradient.addColorStop(
+            1, `rgb(130, 5, ${45 + light*100})`
+        );
+
+        ctx.fillStyle = gradient;
+        ctx.fill();
+    }
+}
+
+// Main animation
+function animate() {
+    ctx.clearRect(0, 0, W, H);
+
+    if (!dragging) angle += 0.008;
+
+    drawHeart();
+    drawConfetti();
+
+    requestAnimationFrame(animate);
+}
+
+animate();
+
+// Mouse interaction
+canvas.addEventListener("pointerdown", e => {
+    dragging = true;
+    lastX = e.clientX;
+    lastY = e.clientY;
+    canvas.setPointerCapture(e.pointerId);
+});
+
+canvas.addEventListener("pointermove", e => {
+    if (!dragging) return;
+
+    angle += (e.clientX - lastX) * 0.008;
+    tilt += (e.clientY - lastY) * 0.008;
+
+    tilt = Math.max(-1, Math.min(1, tilt));
+
+    lastX = e.clientX;
+    lastY = e.clientY;
+});
+
+canvas.addEventListener("pointerup", () => {
+    dragging = false;
+});
+
+canvas.addEventListener("pointercancel", () => {
+    dragging = false;
+});
+
+// Click or tap to create confetti
+canvas.addEventListener("click", e => {
+    burst(e.clientX, e.clientY);
+});
+
+setInterval(() => {
+    if (Math.random() > 0.5) {
+        burst(
+            Math.random() * W,
+            H * 0.45
+        );
+    }
+}, 3500);
+
+</script>
+</body>
+</html>
